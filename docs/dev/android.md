@@ -34,7 +34,8 @@ Tauri's mobile support needs.
 4. **Tauri CLI**: `cargo tauri --version` should say 2.x (`cargo install tauri-cli --version "^2"`
    if not).
 5. **Generate the Android project** (once, in the repo): `cargo tauri android init`.
-   This creates `src-tauri/gen/android`.
+   This creates `src-tauri/gen/android`. Then put Icebox's app icon in it:
+   `bash dev/android-icons.sh` (again after any later `android init`).
 
 ## The phone
 

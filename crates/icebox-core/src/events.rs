@@ -323,6 +323,9 @@ pub struct CoinView {
     pub address_label: Option<String>,
     /// False when an imported label file marked it as not to be spent (BIP-329 `spendable`).
     pub spendable: bool,
+    /// Change: it came out of a payment this wallet made (that payment spent the wallet's own
+    /// coins), rather than from someone paying in.
+    pub is_change: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

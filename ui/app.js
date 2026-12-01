@@ -273,8 +273,11 @@ function render() {
   }
   // Leaving the Receive tab clears an address check, so devices go back to their home screen.
   if (state.verify && !(state.view.name === "wallet" && state.wallet && state.wallet.tab === "receive")) stopVerify();
-  // Leaving the Backups tab ends a backup check, so the device goes back to its home screen.
-  if (state.checkBackup && !state.checkBackup.done && !(state.view.name === "wallet" && state.wallet && state.wallet.tab === "backups")) {
+  // Leaving the Backups tab (or the backup step of a new wallet) ends a backup check, so the
+  // device goes back to its home screen.
+  const onBackups = (state.view.name === "wallet" && state.wallet && state.wallet.tab === "backups")
+    || (state.view.name === "wizard" && state.wizard && state.wizard.step === "backup");
+  if (state.checkBackup && !state.checkBackup.done && !onBackups) {
     state.checkBackup = null;
     call("cancel_protocol");
   }
@@ -1221,8 +1224,10 @@ function wizardBackup(w) {
 
 function renderBackupList(key) {
   const b = state.backup;
+  // In share order (#1, #2, #3…), the order people number their backups in.
+  const devices = [...key.devices].sort((x, y) => x.share_index - y.share_index);
   return h("div", { class: "list" },
-    ...key.devices.map((d) => {
+    ...devices.map((d) => {
       const showing = b && b.device_id === d.id && !b.closed;
       // backup_done: true (confirmed here), false (not yet), null (restored: unknown here)
       const show = (label, cls) => h("button", {
@@ -1290,7 +1295,30 @@ async function refreshWallet() {
   if (data) { noteReplaced(w, data); w.data = data; }
   if (sessions) w.sessions = sessions;
   if (w.tab === "coins") await loadCoins(w, true);
+  await advanceIfPaid(w);
   render();
+}
+
+/** Once the address on the Receive tab has been paid, swap it for a fresh one (as Sparrow
+ *  does), so it isn't handed out again by mistake. */
+async function advanceIfPaid(w) {
+  const a = w.address;
+  if (!a || a.used || state.verify) return;
+  const now = await call("address", { keyId: w.keyId, index: a.index });
+  if (!now || !now.used || state.wallet !== w || w.address !== a) return;
+  const key = walletInfo(w.keyId);
+  if (!key) return;
+  w.paidAddress = a.index;
+  await nextAddress(key, w);
+}
+
+/** Reconnects to the network's Electrum server, which makes it look at every address again.
+ *  A stopgap while we find out why some incoming payments aren't announced on a live
+ *  connection (see CHANGELOG 0.5.1). */
+async function refreshFromServer(key, w) {
+  w.refreshing = true; render();
+  await call("reconnect", { network: key.network });
+  later(4000, async () => { w.refreshing = false; if (state.wallet === w) await refreshWallet(); else render(); });
 }
 
 function renderWallet() {
@@ -1313,6 +1341,13 @@ function renderWallet() {
         h("p", { class: "sub" },
           chain ? `Electrum: ${chain.state}` : "Electrum: not connected yet",
           data ? (data.height ? ` · block ${data.height.toLocaleString("en-GB")}` : " · syncing…") : "",
+          " · ",
+          h("button", {
+            class: "link",
+            title: "Ask the Electrum server again about every address in your wallets on this network",
+            disabled: !!w.refreshing,
+            onclick: () => refreshFromServer(key, w),
+          }, w.refreshing ? "Refreshing…" : "Refresh"),
         ),
       ),
       h("div", { class: "stack" },
@@ -1487,6 +1522,11 @@ function renderReceive(key, w) {
     return wrap;
   }
   const v = state.verify;
+  if (w.paidAddress !== undefined && w.paidAddress !== a.index) {
+    card.append(h("div", { class: "notice" },
+      `Address #${w.paidAddress} has received a payment, so here's a fresh one. Use this one next time. `,
+      h("button", { class: "link", onclick: () => { w.paidAddress = undefined; render(); } }, "OK")));
+  }
   if (w.btcpayAhead) {
     card.append(h("div", { class: "notice", text: `This wallet is used with BTCPay Server, which hands out its addresses from the start of the wallet. Addresses here start after the ${w.btcpayAhead} Icebox keeps watching for BTCPay, so they never clash. For shop payments, take addresses from BTCPay.` }));
   }
@@ -2119,7 +2159,9 @@ function renderCoins(key, w) {
         h("td", { class: "tx-cell coin" },
           h("span", { class: "mono small", title: c.outpoint, text: c.address ? c.address.slice(0, 12) + "…" + c.address.slice(-6) : shortId(c.outpoint) }),
           labelEditor(w, "output", c.outpoint, c.label),
-          !c.label && inherited ? h("span", { class: "muted small", text: "from: " + inherited }) : null,
+          !c.label && inherited
+            ? h("span", { class: "muted small", text: (c.is_change && c.tx_label ? "change from: " : "from: ") + inherited, title: c.is_change ? "Change: the rest of a payment you made, back to this wallet" : null })
+            : null,
         ),
         h("td", { class: "num amt", text: money(fmtSats(c.value)) }),
         h("td", { class: "status" },
@@ -2364,7 +2406,7 @@ function renderDetails(key, w) {
 function renderWatchCode(key, w) {
   const box = h("div", { class: "stack" },
     h("h3", { text: "Watch this wallet on another computer" }),
-    h("p", { class: "muted small", text: "See this wallet in Icebox elsewhere (Add watch-only wallet), with no devices. It can't spend, but it shows every payment." }),
+    h("p", { class: "muted small", text: "See this wallet on another computer or phone, with no devices: add this code there with Icebox's \"Add watch-only wallet\". It can't spend, but it shows every payment. For Sparrow or other wallets, use the descriptor above." }),
   );
   if (!w.watchCode) {
     box.append(h("div", { class: "row" }, h("button", {
@@ -2835,10 +2877,38 @@ function renderSettings() {
 // events from Rust
 // ---------------------------------------------------------------------------------------------
 
+// Nonces: each copy of Icebox keeps its own supply for each device, so a device that's new to
+// this copy (a restored wallet, or one made on another computer or phone) starts with none.
+// Top them up automatically when a set-up device is plugged in, as the official app does, but
+// only while nothing else is talking to the devices.
+const NONCE_TOP_UP_BELOW = 10;
+const autoToppedUp = new Set();
+let autoTopUpTimer = null;
+function devicesBusy() {
+  return !!(state.view.name === "wizard" || state.backup && !state.backup.closed || state.verify || state.checkBackup && !state.checkBackup.done
+    || state.restoreScanning || state.eraseMany && state.eraseMany.sent
+    || state.nonces && !state.nonces.finished && !state.nonces.aborted
+    || Object.values(state.signing || {}).some((x) => x && !x.finished));
+}
+function maybeTopUpNonces() {
+  clearTimeout(autoTopUpTimer);
+  autoTopUpTimer = setTimeout(() => {
+    if (state.demo || devicesBusy()) return;
+    const due = state.devices.filter((d) => d.ready && d.name && !d.needs_name
+      && d.nonces < NONCE_TOP_UP_BELOW && !autoToppedUp.has(d.id));
+    if (!due.length) return;
+    due.forEach((d) => autoToppedUp.add(d.id));
+    call("replenish_nonces", { deviceIds: due.map((d) => d.id) });
+  }, 1500);
+}
+
 function onEvent(e) {
   switch (e.kind) {
     case "devices":
       state.devices = e.devices;
+      // A device unplugged and plugged in again gets another chance to top up.
+      for (const id of [...autoToppedUp]) if (!e.devices.some((d) => d.id === id)) autoToppedUp.delete(id);
+      maybeTopUpNonces();
       if (state.eraseMany && state.eraseMany.sent) {
         for (const id of state.eraseMany.sent) if (!e.devices.some((d) => d.id === id)) state.eraseMany.gone.add(id);
       }
@@ -2971,7 +3041,7 @@ document.addEventListener("keydown", (e) => {
 // Belt and braces for the wallet page: refresh every 30 s while it's open, and as soon as the app
 // comes back to the front (Android pauses the page in the background, and events sent meanwhile
 // can be missed).
-setInterval(() => { if (state.view.name === "wallet" && !document.hidden) refreshWallet(); }, 30000);
+setInterval(() => { if (state.view.name === "wallet" && !document.hidden) refreshWallet(); maybeTopUpNonces(); }, 30000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && state.view.name === "wallet") refreshWallet();
 });

@@ -6,13 +6,44 @@ All notable changes to Icebox are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - unreleased
+
+### Added
+- **Android app icon**: the Icebox snowflake instead of Tauri's default, as an adaptive icon
+  (shaped by the launcher, with a monochrome layer for Android 13+ themed icons) plus round and
+  square versions for older launchers. Made from the desktop icon by
+  `dev/make-android-icons.py`, kept in `src-tauri/android-res/`, and copied into the generated
+  Android project by `dev/android-icons.sh` (run by CI and the release workflow after
+  `android init`).
+- **Nonces are topped up automatically** when a set-up device is plugged in with fewer than 10
+  (as the official app does), but only while nothing else is using the devices. Each copy of
+  Icebox keeps its own nonces, so a wallet restored onto another computer or phone started at 0
+  until the Devices page button was used.
+- **The Receive tab moves on by itself** once the address on screen has been paid, and says so,
+  so the same address isn't handed out twice.
+- **Refresh** next to the block number at the top of a wallet: reconnects to the network's
+  Electrum server so it looks at every address again. A stopgap: testers on macOS and GrapheneOS
+  saw incoming payments appear only after a reconnect, even once confirmed, while the connection
+  stayed up (outgoing ones show at once, because Icebox adds them itself). Being investigated with
+  debug logs and the official app.
+
 ### Fixed
+- **Check backup** did nothing during new-wallet setup: Icebox treated the setup screen as
+  leaving the Backups tab and cancelled each check the instant it started.
+- The backup list on the setup screen and the Backups tab is in share order (#1, #2, #3),
+  not the order the wallet happened to store the devices in.
+- Change coins on the Coins tab say **"change from:"** the payment's label, instead of "from:",
+  which read as if someone had paid it in.
 - `dev/sign-android.sh` stopped after signing on newer Android build-tools (they label the
   certificate lines differently), so it never showed the fingerprint or the file's SHA-256. It now
   shows both, checks the fingerprint against the README, warns if the v2 signature is missing, and
   prints the line to add to `SHA256SUMS` (without the Windows `*` marker or a path).
 - Android builds in CI and the release workflow retry when Maven Central rate-limits Gradle's
   downloads ("429 Too Many Requests"), and CI caches Gradle's downloads between runs.
+
+### Changed
+- The watch-only code's description says it's for another copy of Icebox, and points Sparrow and
+  other wallets to the descriptor.
 
 ## [0.5.0] - 2026-11-28
 
@@ -234,7 +265,8 @@ All notable changes to Icebox are recorded here. The format follows
   history over Electrum, receive with on-device address check, send with per-device signing and
   broadcast, watch-only descriptor, Electrum server settings.
 
-[Unreleased]: https://github.com/amisatoshi/icebox/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/amisatoshi/icebox/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/amisatoshi/icebox/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/amisatoshi/icebox/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/amisatoshi/icebox/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/amisatoshi/icebox/compare/v0.3.1...v0.4.0

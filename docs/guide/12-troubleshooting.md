@@ -87,7 +87,12 @@ the official Frostsnap app to bump the fee.
 
 **"Electrum: disconnected" or the balance doesn't update.**
 - Check your internet connection.
-- In [Settings](10-settings.md), click **Reconnect** for that network.
+- Click **Refresh** next to the block number at the top of the wallet (or **Reconnect** for that
+  network in [Settings](10-settings.md)). This asks the server about every address again.
+
+**A payment to you hasn't shown up.** Click **Refresh** at the top of the wallet. Some testers
+have seen incoming payments only appear after a refresh, even once confirmed; we're
+investigating, and the Refresh button is there until it's fixed.
 - If you changed servers, check the address starts with `ssl://` or `tcp://` and has a port.
 - A server with a self-signed certificate won't work yet. Use `tcp://` on your own network.
 

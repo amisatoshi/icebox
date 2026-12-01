@@ -43,9 +43,15 @@ Icebox can't update firmware yet. Use the official app for that (it's on the
 Every signature uses up one **nonce**, a single-use number stored on the device. When a
 device runs low, it can't sign until it's topped up.
 
-Icebox tops them up automatically when you create a wallet. You can also do it yourself: on the
-Devices page, under **Prepare devices for signing**, click **Top up nonces on plugged-in
-devices**. Doing this before an important payment means you won't be stopped halfway through.
+Icebox tops them up automatically when you create a wallet, and (from 0.5.1) whenever you plug in
+a device that's running low, as long as nothing else is using the devices at that moment. You
+can also do it yourself: on the Devices page, under **Prepare devices for signing**, click **Top
+up nonces on plugged-in devices**. Doing this before an important payment means you won't be
+stopped halfway through.
+
+Each copy of Icebox keeps its **own** supply of nonces for each device. A wallet you've just
+restored onto another computer or a phone shows **0 nonces** there until it's topped up, even if
+the first computer shows 30. That's normal, and a device never uses the same nonce twice.
 
 Only devices that hold a wallet are topped up. Blank devices don't need nonces yet.
 

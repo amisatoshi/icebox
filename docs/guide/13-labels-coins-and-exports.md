@@ -33,7 +33,8 @@ them first if you'll want them back.
 Each payment into the wallet, and each bit of change from a payment out, is a separate **coin**.
 The **Coins** tab lists them, newest first, with the address each was paid to, its amount and
 confirmations. A coin's own label shows if it has one; if not, Icebox shows the label of the
-payment or address it came from ("from: Order #1047").
+payment or address it came from ("from: Order #1047"). Change, the rest of a payment you made
+coming back to the wallet, says **"change from:"** with that payment's label.
 
 ![The Coins tab with three coins chosen](img/30-coins.png)
 
