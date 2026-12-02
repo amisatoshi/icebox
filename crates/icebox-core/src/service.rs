@@ -1820,6 +1820,19 @@ impl Service {
             .iter()
             .flat_map(|tx| tx.inner.input.iter().map(|i| i.previous_output))
             .collect();
+        // Every output this wallet has ever owned, to tell change (made by spending our own
+        // coins) from coins paid in by someone else.
+        let ours: HashSet<bitcoin::OutPoint> = txs
+            .iter()
+            .flat_map(|tx| {
+                tx.inner
+                    .output
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, out)| tx.is_mine.contains_key(&out.script_pubkey))
+                    .map(|(vout, _)| bitcoin::OutPoint::new(tx.txid, vout as u32))
+            })
+            .collect();
         let all = {
             let db = self.0.db.lock().unwrap();
             load_labels(&db, key_id)?
@@ -1831,6 +1844,11 @@ impl Service {
         };
         let mut coins = Vec::new();
         for tx in &txs {
+            let is_change = tx
+                .inner
+                .input
+                .iter()
+                .any(|i| ours.contains(&i.previous_output));
             for (vout, out) in tx.inner.output.iter().enumerate() {
                 if !tx.is_mine.contains_key(&out.script_pubkey) {
                     continue;
@@ -1861,6 +1879,7 @@ impl Service {
                         .map(|t| t.time)
                         .or(tx.last_seen),
                     spendable,
+                    is_change,
                 });
             }
         }

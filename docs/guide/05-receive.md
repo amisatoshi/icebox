@@ -30,6 +30,9 @@ your privacy: reusing one links your payments together for anyone watching the b
 Icebox remembers which addresses you've handed out (copied, checked on a device, or moved past
 with Get another), so **Get another** always gives you one nobody has seen.
 
+Once the address on screen has been paid, Icebox swaps it for a fresh one by itself and tells you,
+so you don't give the same address to the next person by mistake.
+
 If an address you open has already received coins, Icebox warns you and offers **Use a fresh
 address**.
 

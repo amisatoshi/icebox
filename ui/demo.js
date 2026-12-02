@@ -112,7 +112,7 @@ window.createIceboxDemo = function createIceboxDemo(emit, options) {
 
   const handlers = {
     startup_status: () => "ok",
-    app_info: () => ({ version: "0.5.0", frostsnap_rev: "233f93b6d4ad16552596fad4f80e7a44b9fe4c60", expected_firmware: "v0.4.0", data_dir: "(demo mode: nothing is saved)" }),
+    app_info: () => ({ version: "0.5.1", frostsnap_rev: "233f93b6d4ad16552596fad4f80e7a44b9fe4c60", expected_firmware: "v0.4.0", data_dir: "(demo mode: nothing is saved)" }),
     data_dir: () => "(demo mode: nothing is saved)",
     list_devices: () => devs,
     list_keys: () => keys,
@@ -328,10 +328,10 @@ window.createIceboxDemo = function createIceboxDemo(emit, options) {
         if (t.net_value > 0) coins.push({ outpoint: t.txid + ":0", value: t.net_value, address: address(k.network, coins.length + 1), confirmations: t.confirmations, timestamp: t.timestamp });
         else {
           const left = coins.reduce((n, c) => n + c.value, 0) + t.net_value;
-          coins = left > 0 ? [{ outpoint: t.txid + ":1", value: left, address: address(k.network, 900 + coins.length), confirmations: t.confirmations, timestamp: t.timestamp }] : [];
+          coins = left > 0 ? [{ outpoint: t.txid + ":1", value: left, address: address(k.network, 900 + coins.length), confirmations: t.confirmations, timestamp: t.timestamp, is_change: true }] : [];
         }
       }
-      return coins.reverse().map((c) => ({ ...c, label: labelFor(keyId, "output", c.outpoint), tx_label: labelFor(keyId, "tx", c.outpoint.split(":")[0]), address_label: labelFor(keyId, "addr", c.address), spendable: true }));
+      return coins.reverse().map((c) => ({ ...c, label: labelFor(keyId, "output", c.outpoint), tx_label: labelFor(keyId, "tx", c.outpoint.split(":")[0]), address_label: labelFor(keyId, "addr", c.address), spendable: true, is_change: !!c.is_change }));
     },
     prepare_consolidate: ({ keyId, outpoints, feerate }) => {
       const coins = handlers.coins({ keyId }).filter((c) => outpoints.includes(c.outpoint));
