@@ -6,7 +6,7 @@ All notable changes to Icebox are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.5.1] - unreleased
+## [0.5.1] - 2026-12-01
 
 ### Added
 - **Android app icon**: the Icebox snowflake instead of Tauri's default, as an adaptive icon
