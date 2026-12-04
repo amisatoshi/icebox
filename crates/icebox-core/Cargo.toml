@@ -16,6 +16,6 @@ serde_json = { workspace = true }
 tracing = { workspace = true }
 rusqlite = { workspace = true }
 rand = "0.8"
-qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 base64 = "0.22"
 rqrr = { version = "0.10", default-features = false }
